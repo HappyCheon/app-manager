@@ -37,6 +37,7 @@ body{
 body.locked{ overflow: hidden; }
 button, input{ font-family: inherit; }
 h1,h2,h3,p{ margin:0; }
+[hidden]{ display:none !important; }
 
 .wrap{ width:100%; max-width:760px; margin:0 auto; padding-left:16px; padding-right:16px; }
 
@@ -334,28 +335,28 @@ h1,h2,h3,p{ margin:0; }
       <button id="sheetClose" class="icon-btn" type="button" aria-label="닫기">✕</button>
     </div>
     <form id="appForm" class="sheet-body" novalidate>
-      <label class="field">
-        <span class="field-label">앱 이름 <em>*</em></span>
+      <div class="field">
+        <label class="field-label" for="fName">앱 이름 <em>*</em></label>
         <input id="fName" type="text" maxlength="40" placeholder="예: 쇼츠 스튜디오" autocomplete="off">
-      </label>
-      <label class="field">
-        <span class="field-label">주소</span>
-        <input id="fUrl" type="text" inputmode="url" maxlength="500" placeholder="https://... 또는 pickle://..." autocomplete="off" autocapitalize="off" spellcheck="false">
-        <span class="field-hint">비워 두면 ‘준비 중(주소 없음)’으로 보여요. pickle:// 주소와 http://127.0.0.1:8765 같은 로컬 주소도 그대로 돼요.</span>
-      </label>
-      <label class="field">
-        <span class="field-label">한 줄 설명</span>
+      </div>
+      <div class="field">
+        <label class="field-label" for="fUrl">주소</label>
+        <input id="fUrl" type="text" inputmode="url" maxlength="500" placeholder="https://... 또는 pickle://..." autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="fUrlHint">
+        <span class="field-hint" id="fUrlHint">비워 두면 ‘준비 중(주소 없음)’으로 보여요. pickle:// 주소와 http://127.0.0.1:8765 같은 로컬 주소도 그대로 돼요.</span>
+      </div>
+      <div class="field">
+        <label class="field-label" for="fDesc">한 줄 설명</label>
         <input id="fDesc" type="text" maxlength="120" placeholder="예: 유튜브 쇼츠 대본·제목·SRT 제작" autocomplete="off">
-      </label>
-      <label class="field">
-        <span class="field-label">분류</span>
+      </div>
+      <div class="field">
+        <label class="field-label" for="fCat">분류</label>
         <input id="fCat" type="text" maxlength="12" list="catList" placeholder="유튜브 · 체험단 · 매장 · 기타" autocomplete="off">
         <datalist id="catList"></datalist>
-      </label>
-      <label class="field">
-        <span class="field-label">상태 메모</span>
+      </div>
+      <div class="field">
+        <label class="field-label" for="fMemo">상태 메모</label>
         <input id="fMemo" type="text" maxlength="80" placeholder="예: 다음: 3화 · 리뷰 대기 6건" autocomplete="off">
-      </label>
+      </div>
       <p id="formError" class="form-error" role="alert" hidden></p>
     </form>
     <div class="sheet-foot">
@@ -376,15 +377,15 @@ h1,h2,h3,p{ margin:0; }
     </div>
     <div class="sheet-body">
       <div id="cloudStatusBox" class="cloud-status"></div>
-      <label class="field">
-        <span class="field-label">프로젝트 주소</span>
+      <div class="field">
+        <label class="field-label" for="cUrl">프로젝트 주소</label>
         <input id="cUrl" type="url" inputmode="url" placeholder="https://xxxx.supabase.co" autocomplete="off" autocapitalize="off" spellcheck="false">
-      </label>
-      <label class="field">
-        <span class="field-label">anon(공개) 키</span>
-        <input id="cKey" type="text" placeholder="eyJhbGciOi..." autocomplete="off" autocapitalize="off" spellcheck="false">
-        <span class="field-hint">Supabase → Project Settings → API Keys 의 <b>anon · publishable</b> 공개 키만 넣으세요. <b>service_role(비밀) 키는 절대 넣지 마세요.</b></span>
-      </label>
+      </div>
+      <div class="field">
+        <label class="field-label" for="cKey">anon(공개) 키</label>
+        <input id="cKey" type="text" placeholder="eyJhbGciOi..." autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="cKeyHint">
+        <span class="field-hint" id="cKeyHint">Supabase → Project Settings → API Keys 의 <b>anon · publishable</b> 공개 키만 넣으세요. <b>service_role(비밀) 키는 절대 넣지 마세요.</b></span>
+      </div>
       <p class="cloud-note">앱 <b>이름·주소·설명·분류·메모</b>만 Supabase에 저장해서 폰과 PC가 같은 목록을 써요. 비밀번호·전화번호 같은 개인정보는 넣지 마세요. 인터넷이 끊기면 이 기기(localStorage)에 먼저 저장해 두고, 다시 연결되면 자동으로 맞춰요.</p>
       <p id="cloudMsg" class="form-error" role="alert" hidden></p>
     </div>
@@ -784,17 +785,22 @@ h1,h2,h3,p{ margin:0; }
     return '';
   }
 
+  function flushMemo(id) {
+    var m = memoTimers[id];
+    if (!m) return null;
+    clearTimeout(m.timer);
+    delete memoTimers[id];
+    var targetRev = m.rev;
+    return syncAfterChange(targetRev, function () { return cloudUpdateById(id, { memo: memoOf(id) }); });
+  }
+
   function flushMemoTimers() {
     var ids = Object.keys(memoTimers);
     if (!ids.length) return Promise.resolve();
-    var i;
-    for (i = 0; i < ids.length; i++) { clearTimeout(memoTimers[ids[i]]); delete memoTimers[ids[i]]; }
     var p = Promise.resolve();
-    for (i = 0; i < ids.length; i++) {
-      (function (id) {
-        var targetRev = rev;
-        p = syncAfterChange(targetRev, function () { return cloudUpdateById(id, { memo: memoOf(id) }); });
-      })(ids[i]);
+    for (var i = 0; i < ids.length; i++) {
+      var q = flushMemo(ids[i]);
+      if (q) p = q;
     }
     return p;
   }
@@ -1240,24 +1246,18 @@ h1,h2,h3,p{ margin:0; }
       var a = null;
       for (var i = 0; i < apps.length; i++) if (apps[i].id === id) { a = apps[i]; break; }
       if (!a) return;
-      a.memo = clean(inp.value, 80);
-      rev++; saveLocal();
-      clearTimeout(memoTimers[id]);
-      memoTimers[id] = setTimeout(function () {
-        delete memoTimers[id];
-        var targetRev = rev;
-        syncAfterChange(targetRev, function () { return cloudUpdateById(id, { memo: memoOf(id) }); });
-      }, 900);
+      a.memo = String(inp.value || '').replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, 80);
+      if (!memoTimers[id]) { rev++; memoTimers[id] = { timer: null, rev: rev }; }
+      saveLocal();
+      clearTimeout(memoTimers[id].timer);
+      memoTimers[id].timer = setTimeout(function () { flushMemo(id); }, 900);
     });
     listEl.addEventListener('focusout', function (e) {
       var inp = e.target;
       if (!inp || !inp.classList || !inp.classList.contains('memo-input')) return;
       var id = inp.getAttribute('data-id');
       if (!memoTimers[id]) return;
-      clearTimeout(memoTimers[id]);
-      delete memoTimers[id];
-      var targetRev = rev;
-      syncAfterChange(targetRev, function () { return cloudUpdateById(id, { memo: memoOf(id) }); });
+      flushMemo(id);
     });
     listEl.addEventListener('keydown', function (e) {
       var inp = e.target;
